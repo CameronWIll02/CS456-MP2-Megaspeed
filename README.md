@@ -13,16 +13,16 @@ A small note-keeping web app built for CS456 Mini Group Project 2. It focuses on
 
 **macOS / Linux**
 ```bash
-git clone <REPO_URL>
-cd <REPO_FOLDER>
+git clone https://github.com/CameronWIll02/CS456-MP2-Megaspeed.git
+cd CS456-MP2-Megaspeed
 chmod +x setup.sh   # first time only
 ./setup.sh
 ```
 
 **Windows (Command Prompt or PowerShell)**
 ```bat
-git clone <REPO_URL>
-cd <REPO_FOLDER>
+git clone https://github.com/CameronWIll02/CS456-MP2-Megaspeed.git
+cd CS456-MP2-Megaspeed
 setup.bat
 ```
 
