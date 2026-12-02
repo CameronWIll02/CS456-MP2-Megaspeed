@@ -1,0 +1,130 @@
+CS456 Mini Project 2 – Part 1: Specifications
+Team Megaspeed | Dec 1, 2026
+
+Team Megaspeed built SecureNotes, a Flask + SQLite note-keeping app. Server-side
+sessions link login (authentication) to per-user and admin access control (authorization).
+
+================================================================================
+TEAM
+================================================================================
+Team name: Megaspeed
+Members:
+  - Cameron Will
+  - Peter Kenoian (pken891)
+  - Cameron Hugg
+
+================================================================================
+QAS 1: Reuse of a session token after logout
+================================================================================
+Source:           An external attacker who has obtained a victim's session cookie
+                  (e.g., copied from a shared computer or browser history)
+Stimulus:         The attacker sends requests to protected pages (/notes, /admin)
+                  using the victim's session ID after the victim has logged out
+Environment:      Normal operation; the application is running and the victim's
+                  session was ended through POST /logout
+Artifact:         Session management module (auth.py) and the server-side session
+                  store (sessions table)
+Response:         The server finds no matching session record, treats the request
+                  as anonymous, and denies access to protected resources
+Response Measure: 100% of requests using a logged-out session ID are rejected
+                  (redirect to /login or HTTP 401); 0 protected records are returned
+
+================================================================================
+QAS 2: Unauthorized access to another user's data or admin operations
+================================================================================
+Source:           An authenticated standard user (e.g., user1) acting maliciously
+Stimulus:         The user changes the note ID in the URL to view or delete another
+                  user's note (GET /notes/<id>, POST /notes/<id>/delete), or requests
+                  an admin-only page (/admin)
+Environment:      Normal operation; the user holds a valid, unexpired session
+Artifact:         Authorization module (routes.py): login_required and admin_required
+                  decorators and the note ownership checks
+Response:         The server identifies the user from the server-side session (never
+                  from client-supplied IDs or roles), compares the note's owner_id
+                  with the session's user ID, and refuses the operation
+Response Measure: 100% of cross-user note requests return HTTP 403 or 404 and 100% of
+                  non-admin requests to admin endpoints return HTTP 403; 0 records
+                  are disclosed, changed or deleted
+
+================================================================================
+QAS 3: Session fixation and abandoned sessions
+================================================================================
+Source:           An external attacker who can plant a known session ID in a victim's
+                  browser, or who finds a session left open on an unattended device
+Stimulus:         The victim logs in while carrying the attacker-chosen session ID,
+                  or leaves the session idle without logging out; the attacker then
+                  reuses that session ID
+Environment:      Normal operation; login occurs over the app's login form
+Artifact:         Login handler and session lifecycle logic (auth.py: login() and
+                  get_current_user()) and the sessions table
+Response:         On successful login the server discards any pre-existing session ID
+                  and issues a new random one; sessions past the idle or absolute
+                  timeout are deleted and treated as anonymous
+Response Measure: 0 session IDs survive a login unchanged; 100% of sessions idle for
+                  more than 15 minutes, or older than 8 hours, are rejected on their
+                  next request
+
+================================================================================
+SECURITY REQUIREMENTS
+================================================================================
+Eight requirements derived from QAS 1-3; each is enforced in auth.py
+(authentication and session lifecycle) or routes.py (authorization).
+
+R1 [From: QAS 1, 3]
+  Requirement: The system shall generate every session ID with a cryptographically
+               secure random generator, with at least 256 bits of entropy.
+  Enforced in: auth.py, login(): secrets.token_urlsafe(32) (32 random bytes = 256 bits)
+
+R2 [From: QAS 1, 2]
+  Requirement: The system shall store all session state server-side; the cookie shall
+               contain only the session ID, and every request to a protected route
+               shall be validated against the sessions table.
+  Enforced in: auth.py, get_current_user(): looks up the sid cookie in the sessions
+               table (db.py schema); returns None if no row matches
+
+R3 [From: QAS 3]
+  Requirement: On every successful login, the system shall delete any existing session
+               for that browser and issue a new session ID.
+  Enforced in: auth.py, login(): deletes the old sessions row for the incoming sid,
+               then inserts a new row and sets a new cookie
+
+R4 [From: QAS 1]
+  Requirement: On logout, the system shall delete the session record server-side; any
+               later request with that session ID shall be redirected to /login or
+               receive HTTP 401.
+  Enforced in: auth.py, logout(): DELETE FROM sessions WHERE session_id = ?, then
+               clears the cookie; get_current_user() then finds no row
+
+R5 [From: QAS 3]
+  Requirement: The system shall expire a session after 15 minutes of inactivity or
+               8 hours after creation, whichever comes first.
+  Enforced in: auth.py, get_current_user(): compares last_seen and created_at to
+               IDLE_TIMEOUT_SECONDS and ABSOLUTE_TIMEOUT_SECONDS, deletes expired
+               rows, and updates last_seen on valid requests
+
+R6 [From: QAS 1]
+  Requirement: The session cookie shall be set with the HttpOnly and SameSite Strict
+               attributes.
+  Enforced in: auth.py, login(): set_cookie(SESSION_COOKIE, sid, httponly=True,
+               samesite="Strict")
+
+R7 [From: QAS 2]
+  Requirement: A standard user shall only be able to view or delete notes they own;
+               any other note request shall return HTTP 403 or 404.
+  Enforced in: routes.py: GET /notes filters by the session user's ID; GET /notes/<id>
+               and POST /notes/<id>/delete compare owner_id to get_current_user().id
+
+R8 [From: QAS 2]
+  Requirement: Unauthenticated requests to protected routes shall be redirected to
+               /login, and non-admin requests to admin routes shall return HTTP 403.
+  Enforced in: routes.py: login_required decorator (no session -> /login) and
+               admin_required decorator (role != admin -> 403) on /admin and
+               /admin/notes/<id>/delete
+
+================================================================================
+GITHUB REPOSITORY
+================================================================================
+https://github.com/CameronWIII02/CS456-MP2-Megaspeed
+
+Run instructions, the local URL (http://localhost:8000), and the pre-seeded test
+accounts (user1, user2, admin) are in the repository's README.md.
