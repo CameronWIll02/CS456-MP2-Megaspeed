@@ -2,7 +2,7 @@
 
 A small note-keeping web app built for CS456 Mini Group Project 2. It focuses on server-side session management linking authentication and authorization.
 
-**Team:** First Last, First Last, First Last
+**Team:** Peter Kenoian, Cameron Will, Cameron Hugg
 
 ## Requirements
 
