@@ -1,4 +1,4 @@
-# [Target Team Name], audited by Megaspeed
+# Team TAroT, audited by Megaspeed
 
 **Auditing team:** Megaspeed
 **Team members:** Peter Kenoian, Cameron Will, Cameron Hugg
@@ -10,14 +10,17 @@
 
 ## 1. Requirements compliance matrix (Task 1)
 
-Tested [N] of the target team's stated requirements. Scripts: [audit/requirements/](https://github.com/CameronWIll02/CS456-MP2-Megaspeed/tree/main/audit/requirements)
+Tested 7 of the target team's 7 stated requirements. Scripts: [audit/requirements/](https://github.com/CameronWIll02/CS456-MP2-Megaspeed/tree/main/audit/requirements)
 
 | Requirement | How we tested it | Verdict (Pass / Partial / Fail) | Evidence |
 |---|---|---|---|
-| [R#: their wording] | [script name + what it sends] | [ ] | [link to script / output] |
-| | | | |
-| | | | |
-| | | | |
+| R1: Upon successful login, generate a cryptographically random session token with 256 bits of entropy. | `test_requirements.py` (`test_req1_session_token_entropy`) — sent two `POST /login` requests as `user1`, base64url-decoded `sid` to verify length >= 32 bytes (256 bits) and uniqueness. | Pass | [test_requirements.py](https://github.com/CameronWIll02/CS456-MP2-Megaspeed/blob/main/audit/requirements/test_requirements.py), [results.txt](https://github.com/CameronWIll02/CS456-MP2-Megaspeed/blob/main/audit/requirements/results.txt) |
+| R2: Upon successful authentication, generate a new `sid` distinct from any pre-existing client-supplied token and overwrite the cookie (0% retention). | `test_requirements.py` (`test_req2_new_session_id_on_login`) — sent `POST /login` with a pre-set `sid=attacker_fixed_session_id_12345` cookie and verified `Set-Cookie` returned a new, distinct `sid`. | Pass | [test_requirements.py](https://github.com/CameronWIll02/CS456-MP2-Megaspeed/blob/main/audit/requirements/test_requirements.py), [results.txt](https://github.com/CameronWIll02/CS456-MP2-Megaspeed/blob/main/audit/requirements/results.txt) |
+| R3: Reject 100% of missing, malformed, revoked, or expired tokens on protected endpoints with HTTP 401 and 0 session reuse. | `test_requirements.py` (`test_req3_invalid_and_missing_tokens_rejected`) — sent `GET /notes` with no cookie and with a forged cookie (`sid=not-a-real-sid`); verified both returned HTTP 401. | Pass | [test_requirements.py](https://github.com/CameronWIll02/CS456-MP2-Megaspeed/blob/main/audit/requirements/test_requirements.py), [results.txt](https://github.com/CameronWIll02/CS456-MP2-Megaspeed/blob/main/audit/requirements/results.txt) |
+| R4: Return HTTP 403 on 100% of cross-user `GET`, `PUT`, and `DELETE` attempts on `/notes/<id>` with 0 unauthorized reads or mutations. | `test_requirements.py` (`test_req4_cross_user_note_access_blocked`) — logged in as `user1`, sent `GET`, `PUT`, and `DELETE` to `/notes/2` (`user2`'s note), verified all returned HTTP 403, and confirmed `user2`'s note was unchanged. | Pass | [test_requirements.py](https://github.com/CameronWIll02/CS456-MP2-Megaspeed/blob/main/audit/requirements/test_requirements.py), [results.txt](https://github.com/CameronWIll02/CS456-MP2-Megaspeed/blob/main/audit/requirements/results.txt) |
+| R5: `/admin/stats` returns HTTP 401 to anonymous callers and HTTP 403 to non-admins with 0 counts disclosed. | `test_requirements.py` (`test_req5_admin_stats_access_control`) — sent `GET /admin/stats` unauthenticated, as `user1`, and as `admin`; verified 401/403 disclosed no counts and `admin` received 200 with counts. | Pass | [test_requirements.py](https://github.com/CameronWIll02/CS456-MP2-Megaspeed/blob/main/audit/requirements/test_requirements.py), [results.txt](https://github.com/CameronWIll02/CS456-MP2-Megaspeed/blob/main/audit/requirements/results.txt) |
+| R6: Logout marks the server-side session revoked and clears the cookie (`Max-Age=0`); subsequent requests with that token return HTTP 401. | `test_requirements.py` (`test_req6_logout_revokes_session`) — logged in as `user1`, saved `sid`, called `POST /logout` (verified `Max-Age=0`), then replayed the old `sid` on `GET /notes` and received HTTP 401. | Pass | [test_requirements.py](https://github.com/CameronWIll02/CS456-MP2-Megaspeed/blob/main/audit/requirements/test_requirements.py), [results.txt](https://github.com/CameronWIll02/CS456-MP2-Megaspeed/blob/main/audit/requirements/results.txt) |
+| R7: Generate a security log entry for every successful login, failed login, logout, and denied access attempt. | White-box review of `app.py` + captured server stdout during the full `pytest` run. Confirmed `security_log()` logs logins, failed logins, logouts, and `/admin/stats` 403 denials, but does not log 401 denials in `_auth_session()` or cross-user 403 denials on `/notes/<id>`. | Partial | [server_security_log.txt](https://github.com/CameronWIll02/CS456-MP2-Megaspeed/blob/main/audit/requirements/server_security_log.txt), [results.txt](https://github.com/CameronWIll02/CS456-MP2-Megaspeed/blob/main/audit/requirements/results.txt) |
 
 ## 2. Breaker findings (Task 2)
 
